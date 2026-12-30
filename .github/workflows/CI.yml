@@ -1,76 +1,80 @@
 name: CI
 
-# Controls when the action will run. 
-on: 
+# K2P only: build firmware with a freshly compiled Xray (VLESS+REALITY).
+on:
   push:
-  pull_request:
+    branches:
+      - k2p-xray-custom
   workflow_dispatch:
-  release:
-    types: [published]
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+env:
+  XRAY_VERSION: "26.12.22"
+  # K2P firmware MTD partition size: 0xf30000 bytes
+  # (trunk/linux-4.4.x/arch/mips/boot/dts/ralink/mt7621-spi-16m-layout.dtsi)
+  FIRMWARE_MAX_BYTES: "15925248"
+
 jobs:
   build:
-    name: build
-    runs-on: ubuntu-20.04
-    if: ${{ !(github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) }}
-    env:
-      build_variant: ${{ matrix.build_variant }}
-      targets: ${{ matrix.targets }}
-      images_dir: /opt/images
-    strategy:
-      matrix:
-        include:
-          - build_variant: "mt7621"
-            targets: "WR1200JS K2P DIR-878 CR660x JCG-Q20 MI-4"
-          - build_variant: "mt7621-usb-1"
-            targets: "XY-C1 JCG-836PRO JCG-Y2 NEWIFI ZTE-E8820S B70"
-          - build_variant: "mt7621-usb-2"
-            targets: "MI-R3G JCG-AC860M NETGEAR-BZV MI-R3P R2100 RM2100 MSG1500 BELL-A040WQ"
+    name: build K2P
+    runs-on: ubuntu-22.04
+    timeout-minutes: 180
     steps:
-      - uses: actions/checkout@v2
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: "1.27"
+          cache: false
+
+      - name: Build Xray ${{ env.XRAY_VERSION }} for linux/mipsle soft-float
+        run: |
+          set -eux
+          git clone --depth 1 --branch "v${XRAY_VERSION}" https://github.com/XTLS/Xray-core.git /tmp/Xray-core
+          mkdir -p trunk/user/xray/bin
+          cd /tmp/Xray-core
+          CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat \
+            go build -trimpath -ldflags "-s -w -buildid=" \
+            -o "$GITHUB_WORKSPACE/trunk/user/xray/bin/xray" ./main
+          ls -lh "$GITHUB_WORKSPACE/trunk/user/xray/bin/xray"
+          file "$GITHUB_WORKSPACE/trunk/user/xray/bin/xray"
+          go version -m "$GITHUB_WORKSPACE/trunk/user/xray/bin/xray" | head -20
+          strings "$GITHUB_WORKSPACE/trunk/user/xray/bin/xray" | grep -m1 -F "${XRAY_VERSION}" || true
+
       - name: Prepare environment
         run: |
-          sudo apt update
-          sudo apt install libtool-bin gperf python3-docutils autopoint gettext
+          sudo apt-get update
+          sudo apt-get install -y libtool-bin gperf python3-docutils autopoint gettext fakeroot
+
       - name: Run shellcheck
         run: sh ./trunk/tools/shellcheck.sh
+
       - name: Prepare toolchain
         run: |
           cd toolchain-mipsel
           sh dl_toolchain.sh
-      - name: Start build
+
+      - name: Build K2P firmware
         run: |
           cd trunk
-          mkdir -p ${images_dir}
-          for m in $targets; do fakeroot ./build_firmware_ci $m; \
-          if [ $? = 0 ]; then cp -f images/*.trx ${images_dir}/$m.trx; else exit 1; fi; \
-          ./clear_tree_simple >/dev/null 2>&1; done
-      - name: Create archive
-        if: ${{ github.event_name != 'release' && success() }}
+          fakeroot ./build_firmware_ci K2P
+          ls -lh images/
+
+      - name: Check firmware size against K2P flash partition
         run: |
-          ls -lh ${images_dir}
-          GIT_VERSION=`git rev-parse --short=7 HEAD 2>/dev/null` && [ -n "$GIT_VERSION" ] && \
-          image_name=images_${build_variant}_${GIT_VERSION} || image_name=images_${build_variant}
-          cd ${images_dir}; md5sum *.trx |tee md5sum.txt; 7z a -mx=9 ${image_name}.7z ./*
-          echo "image_name=${image_name}" >> $GITHUB_ENV
-      - name: Upload images to Artifact
-        if: ${{ github.event_name != 'release' && success() }}
-        uses: actions/upload-artifact@v2.2.1
+          set -eu
+          for f in trunk/images/*.trx; do
+            size=$(stat -c%s "$f")
+            echo "$f: $size bytes (limit $FIRMWARE_MAX_BYTES bytes, firmware partition 0xf30000)"
+            if [ "$size" -gt "$FIRMWARE_MAX_BYTES" ]; then
+              echo "::error::Firmware $f is $size bytes, exceeding K2P firmware partition limit $FIRMWARE_MAX_BYTES bytes"
+              exit 1
+            fi
+          done
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
         with:
-          name: ${{ env.image_name }}
-          path: ${{ env.images_dir }}/*.7z
-      - name: Upload firmware to WeTransfer
-        run: |
-          curl -fsSL git.io/file-transfer | sh
-          ./transfer wet -s -p 16 --no-progress /opt/images/*.trx 2>&1 | tee wetransfer.log
-          echo "::warning file=wetransfer.com::$(cat wetransfer.log | grep https)"
-      - name: Upload images to Releases
-        if: ${{ github.event_name == 'release' && success() }}
-        uses: svenstaro/upload-release-action@2.2.0
-        with:
-          repo_token: ${{ secrets.GITHUB_TOKEN }}
-          file: ${{ env.images_dir }}/*.trx
-          tag: ${{ github.ref }}
-          overwrite: true
-          file_glob: true
+          name: K2P-xray${{ env.XRAY_VERSION }}-${{ github.sha }}
+          path: trunk/images/*.trx
+          if-no-files-found: error
