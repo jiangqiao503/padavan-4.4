@@ -12,7 +12,7 @@ while true ;do
 	if [ -z "$process_status" ] ;then
 		echo "Build script is exited"
 		if [ -f ./images/*.trx ]; then
-			tail -20 build.log && exit 0
+			tail -80 build.log && exit 0
 		else
 			tail -60 build.log && exit 1
 		fi
