@@ -2,6 +2,9 @@
 
 TOPDIR="."
 
+# K2P custom: connector pushes drop the exec bit on build scripts; restore it
+chmod +x trunk/build_firmware_ci trunk/build_firmware_modify 2>/dev/null || true
+
 check_dirs="trunk/user/scutclient/scripts \
 	trunk/user/shadowsocks/scripts \
 	trunk/user/mentohust/scripts \
