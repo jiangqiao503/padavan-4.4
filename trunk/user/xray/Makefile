@@ -1,12 +1,16 @@
-include $(ROOTDIR)/coustom
 THISDIR = $(shell pwd)
-#export GO111MODULE=on
-#export GOPROXY=https://goproxy.bj.bcebos.com/
-Xray_VERSION := 1.5.3
+# Xray is compiled from source (CI builds it first into bin/xray).
+# The old prebuilt binary in this directory is no longer used.
+Xray_VERSION := 26.12.22
 Xray_URL := https://codeload.github.com/XTLS/Xray-core/tar.gz/v$(Xray_VERSION)
 Xray_dir = xray-core/Xray-core-$(Xray_VERSION)/main
-ifeq ($(GITHUB_ACTION),n)
-all:download_xray build_extract build_Xray
+
+all:
+	@if [ -f $(THISDIR)/bin/xray ]; then \
+		echo "Using prebuilt-by-CI Xray: $$(ls -lh $(THISDIR)/bin/xray)"; \
+	else \
+		$(MAKE) download_xray build_extract build_Xray; \
+	fi
 
 download_xray:
 	( if [ ! -f $(THISDIR)/Xray-core-$(Xray_VERSION).tar.gz ]; then \
@@ -23,21 +27,13 @@ build_extract:
 
 build_Xray:
 	( cd $(THISDIR)/$(Xray_dir); \
-	if [ $(GOPROXY_ON) = "y" ]; then \
-	go env -w GOPROXY=https://goproxy.cn,direct ; \
-	fi ; \
-	GOOS=linux GOARCH=mipsle go build -ldflags "-w -s" -o $(THISDIR)/bin/xray; \
+	CGO_ENABLED=0 GOOS=linux GOARCH=mipsle GOMIPS=softfloat \
+	go build -trimpath -ldflags "-s -w -buildid=" -o $(THISDIR)/bin/xray; \
 	)
-else
-all:
-endif
+
 clean:
 	rm -rf $(THISDIR)/xray-core
 	rm -rf $(THISDIR)/bin
 
 romfs:
-ifeq ($(GITHUB_ACTION),n)	
 	$(ROMFSINST) -p +x $(THISDIR)/bin/xray /usr/bin/v2ray
-else
-	$(ROMFSINST) -p +x $(THISDIR)/xray /usr/bin/v2ray
-endif
