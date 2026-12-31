@@ -210,6 +210,9 @@ func_disable_kernel_param "CONFIG_IKCONFIG"
 func_disable_kernel_param "CONFIG_KALLSYMS_UNCOMPRESSED"
 func_disable_kernel_param "CONFIG_DEBUG_FS"
 func_disable_kernel_param "CONFIG_MAGIC_SYSRQ"
+func_disable_kernel_param "CONFIG_KALLSYMS"
+func_disable_kernel_param "CONFIG_DEBUG_KERNEL"
+func_disable_kernel_param "CONFIG_EARLY_PRINTK"
 
 ############################# USB #####################################
 if [ "$CONFIG_FIRMWARE_ENABLE_USB" != "y" ] || [ -z "$CONFIG_USB_SUPPORT" ] ; then
