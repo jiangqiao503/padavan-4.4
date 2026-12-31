@@ -37,3 +37,4 @@ clean:
 
 romfs:
 	$(ROMFSINST) -p +x $(THISDIR)/bin/xray /usr/bin/v2ray
+	$(ROMFSINST) -p +x $(THISDIR)/xray_custom.sh /usr/bin/xray_custom.sh
