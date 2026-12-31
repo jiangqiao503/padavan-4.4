@@ -204,6 +204,13 @@ if [ "$CONFIG_FIRMWARE_INCLUDE_OC" = "y" ]; then
 	sed -i '/CONFIG_MT7621_OC=y/a\CONFIG_MT7621_CPU_FREQ="'$CONFIG_FIRMWARE_MT7621_OC'"' $kernel_tf
 fi
 
+# K2P custom slim: kernel debug/config bloat, no user-facing function
+func_disable_kernel_param "CONFIG_IKCONFIG_PROC"
+func_disable_kernel_param "CONFIG_IKCONFIG"
+func_disable_kernel_param "CONFIG_KALLSYMS_UNCOMPRESSED"
+func_disable_kernel_param "CONFIG_DEBUG_FS"
+func_disable_kernel_param "CONFIG_MAGIC_SYSRQ"
+
 ############################# USB #####################################
 if [ "$CONFIG_FIRMWARE_ENABLE_USB" != "y" ] || [ -z "$CONFIG_USB_SUPPORT" ] ; then
 	func_disable_busybox_param "CONFIG_FDISK"
