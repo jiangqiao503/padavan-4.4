@@ -52,6 +52,7 @@ echo "CONFIG_FIRMWARE_INCLUDE_FRPC=n" >> .config #frpc
 echo "CONFIG_FIRMWARE_INCLUDE_FRPS=n" >> .config #frps
 #CPU超频
 echo "CONFIG_FIRMWARE_INCLUDE_OC=n" >> .config #CPU超频开关
+echo "CONFIG_FIRMWARE_INCLUDE_EAP_PEAP=n" >> .config # K2P custom slim: no campus 802.1X EAP-TTLS/PEAP auth
 echo 'CONFIG_FIRMWARE_MT7621_OC="0x312"' >> .config #此处填写对应频率的十六进制：1000Mhz=0x312 1100Mhz=0x362 1120Mhz=0x372 1200Mhz=0x3B2
 
 fi
@@ -213,6 +214,48 @@ func_disable_kernel_param "CONFIG_MAGIC_SYSRQ"
 func_disable_kernel_param "CONFIG_KALLSYMS"
 func_disable_kernel_param "CONFIG_DEBUG_KERNEL"
 func_disable_kernel_param "CONFIG_EARLY_PRINTK"
+# K2P custom slim round 2: fit old Firmware_Stub partition (15728640 bytes) for web upgrade
+# ebtables family (userspace dropped too), unused ALG helpers, NLS codepages (no USB storage), misc
+func_disable_kernel_param "CONFIG_BRIDGE_NF_EBTABLES"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_BROUTE"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_T_FILTER"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_T_NAT"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_802_3"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_AMONG"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_ARP"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_IP"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_IP6"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_LIMIT"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_MARK"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_MARK_T"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_PKTTYPE"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_STP"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_VLAN"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_ARPREPLY"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_DNAT"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_REDIRECT"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_SNAT"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_LOG"
+func_disable_kernel_param "CONFIG_BRIDGE_EBT_NFLOG"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_H323"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_IRC"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_SIP"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_TFTP"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_SNMP"
+func_disable_kernel_param "CONFIG_NF_CONNTRACK_BROADCAST"
+func_disable_kernel_param "CONFIG_NF_NAT_H323"
+func_disable_kernel_param "CONFIG_NF_NAT_IRC"
+func_disable_kernel_param "CONFIG_NF_NAT_SIP"
+func_disable_kernel_param "CONFIG_NF_NAT_TFTP"
+func_disable_kernel_param "CONFIG_NF_NAT_SNMP_BASIC"
+func_disable_kernel_param "CONFIG_NLS_CODEPAGE_437"
+func_disable_kernel_param "CONFIG_NLS_CODEPAGE_936"
+func_disable_kernel_param "CONFIG_NLS_ISO8859_1"
+func_disable_kernel_param "CONFIG_NET_SCH_HFSC"
+func_disable_kernel_param "CONFIG_NETFILTER_XT_TARGET_TRACE"
+func_disable_kernel_param "CONFIG_NETFILTER_XT_TARGET_TCPOPTSTRIP"
+func_disable_kernel_param "CONFIG_NETFILTER_XT_TARGET_CHECKSUM"
+func_disable_kernel_param "CONFIG_IP_NF_TARGET_CLUSTERIP"
 
 ############################# USB #####################################
 if [ "$CONFIG_FIRMWARE_ENABLE_USB" != "y" ] || [ -z "$CONFIG_USB_SUPPORT" ] ; then
@@ -262,3 +305,12 @@ echo --------------------------ROMFS-SIZES-----------------------------
 du -sh romfs images 2>/dev/null
 find romfs -type f -exec du -k {} + 2>/dev/null | sort -nr | head -15
 ls -l images/ 2>/dev/null
+
+echo --------------------------SIZE-CHECK-----------------------------
+for f in images/*.trx; do
+	sz=$(stat -c%s "$f")
+	echo "$f: $sz bytes (old Firmware_Stub limit 15728640, new partition limit 15925248)"
+	if [ "$sz" -gt 15728640 ]; then
+		echo "WARNING: exceeds old firmware partition, web upgrade from old firmware will reject it"
+	fi
+done

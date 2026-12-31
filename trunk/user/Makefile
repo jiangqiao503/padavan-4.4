@@ -99,8 +99,8 @@ dir_y						+= iptables
 ifneq ($(CONFIG_WITHOUT_KERNEL),y)
 dir_$(CONFIG_FIRMWARE_INCLUDE_IPSET)		+= ipset
 endif
-dir_y						+= poptop
-dir_y						+= ebtables
+# K2P custom slim: dropped unused poptop (no USB/IPTV/PPTP-server/802.1X use)
+# K2P custom slim: dropped unused ebtables (no USB/IPTV/PPTP-server/802.1X use)
 dir_y						+= iproute2
 dir_y						+= wireless_tools
 dir_y						+= shared
@@ -112,21 +112,21 @@ dir_y						+= httpd
 dir_y						+= www
 dir_y						+= rc
 dir_$(CONFIG_FIRMWARE_INCLUDE_ANTFS)		+= antfs
-dir_y						+= infosvr
+# K2P custom slim: dropped unused infosvr (no USB/IPTV/PPTP-server/802.1X use)
 dir_y						+= inadyn
 dir_y						+= miniupnpd
 dir_y						+= dnsmasq
-dir_y						+= igmpproxy
-dir_y						+= udpxy
+# K2P custom slim: dropped unused igmpproxy (no USB/IPTV/PPTP-server/802.1X use)
+# K2P custom slim: dropped unused udpxy (no USB/IPTV/PPTP-server/802.1X use)
 dir_y						+= utils
-dir_y						+= lanauth
-dir_y						+= 802.1x
+# K2P custom slim: dropped unused lanauth (no USB/IPTV/PPTP-server/802.1X use)
+# K2P custom slim: dropped unused 802.1x (no USB/IPTV/PPTP-server/802.1X use)
 dir_y						+= wpa_supplicant
 dir_y						+= pppd
 dir_y						+= pppoe
 dir_y						+= xl2tpd
 dir_$(CONFIG_FIRMWARE_INCLUDE_RPL2TP)		+= rp-l2tp
-dir_y						+= lldt
+# K2P custom slim: dropped unused lldt (no USB/IPTV/PPTP-server/802.1X use)
 dir_y						+= scripts
 dir_$(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS)						+= skipdbv2
 dir_$(CONFIG_FIRMWARE_INCLUDE_SHADOWSOCKS)						+= lua51
@@ -259,3 +259,4 @@ clean:
 		[ ! -d $$i ] || \
 		$(MAKE) -C $$i clean ; \
 	done
+
